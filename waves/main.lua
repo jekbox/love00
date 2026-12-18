@@ -26,7 +26,7 @@ end
 
 function love.load()
   love.window.setTitle("Let's Go Flamethrowing")
-  --love.window.setFullscreen(true)
+  love.window.setFullscreen(true)
   controls.load()
   love.resize(love.graphics.getDimensions())
   ui.load()
