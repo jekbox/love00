@@ -3,6 +3,15 @@ local lovector = require "lovector"
 
 require "utilities"
 
+local tank1, tanks, tanks_max, tanks_rate
+local tanks_speed, tanks_health, tanks_damage
+local tanks_forts = {
+  { x = 0.50, y = 0.05 },
+  { x = 0.05, y = 0.50 },
+  { x = 0.50, y = 0.95 },
+  { x = 0.95, y = 0.50 },
+}
+
 function load_tanks()
     tank1 = lovector.SVG("assets/tank1.svg")
     tanks = {}
@@ -13,58 +22,46 @@ function load_tanks()
     tanks_damage = 10
 end
 
-function update_tanks(dt, player)
-  if (player.frame % tanks_rate == 0 and #tanks < tanks_max) then spawn_tank() end
+local function spawn_tank()
+  print("foo")
+  local temp_t = {}
+  temp_t.x, temp_t.y = random_screen_edge(23)
+  temp_t.dx, temp_t.dy = 0, 0
+  temp_t.speed = tanks_speed
+  temp_t.facing, temp_t.radius = 0, 12
+  temp_t.health, temp_t.damage = tanks_health, tanks_damage
   
-  for i,v in ipairs(tanks) do
-    v.frame = v.frame + 1
-    local chase_x, chase_y = player.x - v.x, player.y - v.y
-    v.facing = math.atan2(chase_y, chase_x)
-    local chase = normalize(chase_x, chase_y)
-    v.x = v.x + chase[1] * v.speed * dt
-    v.y = v.y + chase[2] * v.speed * dt
+  -- decide which fort
+  temp_t.which_fort = 1
+  for i=1,#tanks do
+    if (tanks[i].which_fort == temp_t.which_fort) then temp_t.which_fort = temp_t.which_fort + 1 end
   end
   
+  table.insert(tanks, temp_t)
+end
+
+function update_tanks(dt, player, ticks)
+  if (ticks % tanks_rate == 0 and #tanks < tanks_max) then spawn_tank() end
+  
   for i,v in ipairs(tanks) do
-    collide_bullets(v, player)
-    if (v.health <= 0) then
-      play_crunch(0.8, 2.0)
-      table.remove(tanks, i)
-    end
+    remember_transform(v)
+    target = {
+      x = math.floor(screen_w * tanks_forts[v.which_fort].x + 0.5),
+      y = math.floor(screen_h * tanks_forts[v.which_fort].y + 0.5),
+    }
+    chase_target(v, target, dt)
   end
-  collide_player(tanks, player)
+  
+  collide_enemies(tanks, player, ticks, 0.8, 2.0)
   
 end
 
-function draw_tanks()
+function draw_tanks(alpha)
   for i,v in ipairs(tanks) do
     love.graphics.push()
-    love.graphics.translate(v.x, v.y)
-    love.graphics.rotate(v.facing)
+    love.graphics.translate(lerp(v.previous_x, v.x, alpha), lerp(v.previous_y, v.y, alpha))
+    love.graphics.rotate(lerp_angle(v.previous_facing, v.facing, alpha))
     tank1:draw(-17, -12)
     love.graphics.pop()
   end  
-end
-
-function spawn_tank()
-  temp_t = {}
-  local rand = love.math.random(0, 100)
-  if (rand > 50) then -- top/bottom
-    if (rand > 75) then
-      temp_t.x, temp_t.y = love.math.random(0, screen_w), 0
-    else
-      temp_t.x, temp_t.y = love.math.random(0, screen_w), screen_h
-    end
-  else -- left/right
-    if (rand > 25) then
-      temp_t.x, temp_t.y = 0, love.math.random(0, screen_h)
-    else
-      temp_t.x, temp_t.y = screen_w, love.math.random(0, screen_h)
-    end
-  end
-  temp_t.dx, temp_t.dy = 0, 0
-  temp_t.speed, temp_t.frame = tanks_speed, 0
-  temp_t.facing, temp_t.radius = 0, 12
-  temp_t.health, temp_t.damage = tanks_health, tanks_damage
-  table.insert(tanks, temp_t)
 end

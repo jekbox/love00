@@ -3,6 +3,9 @@ local lovector = require "lovector"
 
 require "utilities"
 
+local boop_svg, boops, boops_max, boops_rate
+local boops_speed, boops_health, boops_damage
+
 function load_boops()
     boop_svg = lovector.SVG("assets/boop.svg")
     boops = {}
@@ -13,58 +16,34 @@ function load_boops()
     boops_damage = 6
 end
 
-function update_boops(dt, player)
-  if (player.frame % boops_rate == 0 and #boops < boops_max) then spawn_boop() end
-  
-  for i,v in ipairs(boops) do
-    v.frame = v.frame + 1
-    local chase_x, chase_y = player.x - v.x, player.y - v.y
-    v.facing = math.atan2(chase_y, chase_x)
-    local chase = normalize(chase_x, chase_y)
-    v.x = v.x + chase[1] * v.speed * dt
-    v.y = v.y + chase[2] * v.speed * dt
-  end
-  
-  for i,v in ipairs(boops) do
-    collide_bullets(v, player)
-    if (v.health <= 0) then
-      play_crunch(1.1, 1.5)
-      table.remove(boops, i)
-    end
-  end
-  collide_player(boops, player)
-  
-end
-
-function draw_boops()
-  for i,v in ipairs(boops) do
-    love.graphics.push()
-    love.graphics.translate(v.x, v.y)
-    love.graphics.rotate(v.facing)
-    boop_svg:draw(-21, -17)
-    love.graphics.pop()
-  end  
-end
-
-function spawn_boop()
-  temp_b = {}
-  local rand = love.math.random(0, 100)
-  if (rand > 50) then -- top/bottom
-    if (rand > 75) then
-      temp_b.x, temp_b.y = love.math.random(0, screen_w), 0
-    else
-      temp_b.x, temp_b.y = love.math.random(0, screen_w), screen_h
-    end
-  else -- left/right
-    if (rand > 25) then
-      temp_b.x, temp_b.y = 0, love.math.random(0, screen_h)
-    else
-      temp_b.x, temp_b.y = screen_w, love.math.random(0, screen_h)
-    end
-  end
+local function spawn_boop()
+  local temp_b = {}
+  temp_b.x, temp_b.y = random_screen_edge(28)
   temp_b.dx, temp_b.dy = 0, 0
-  temp_b.speed, temp_b.frame = boops_speed, 0
+  temp_b.speed = boops_speed
   temp_b.facing, temp_b.radius = 0, 16
   temp_b.health, temp_b.damage = boops_health, boops_damage
   table.insert(boops, temp_b)
+end
+
+function update_boops(dt, player, ticks)
+  if (ticks % boops_rate == 0 and #boops < boops_max) then spawn_boop() end
+  
+  for i,v in ipairs(boops) do
+    remember_transform(v)
+    chase_target(v, player, dt)
+  end
+  
+  collide_enemies(boops, player, ticks, 1.1, 1.5)
+  
+end
+
+function draw_boops(alpha)
+  for i,v in ipairs(boops) do
+    love.graphics.push()
+    love.graphics.translate(lerp(v.previous_x, v.x, alpha), lerp(v.previous_y, v.y, alpha))
+    love.graphics.rotate(lerp_angle(v.previous_facing, v.facing, alpha))
+    boop_svg:draw(-21, -17)
+    love.graphics.pop()
+  end  
 end
