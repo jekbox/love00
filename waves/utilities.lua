@@ -64,7 +64,7 @@ function collide_player(list, player)
   for i,v in ipairs(list) do
     local displace = {v.x - player.x, v.y - player.y}
     local dist = math.sqrt(displace[1] * displace[1] + displace[2] * displace[2])
-    if (dist < v.radius + player.radius) then
+    if (dist < v.radius + player.radius) and (player.health > 0) then
       audio.squeak(player.x)
       player.health = player.health - v.damage
     end
